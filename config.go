@@ -204,8 +204,8 @@ type secretConf struct {
 	UseRSA    bool     `json:"use_rsa"` // use ECDSA if not set or if set to false, RSA for certs
 
 	// ECDSACurve is the curve used for the cert's ECDSA key. It may be "P-256"
-	// or "P-384". If empty, it defaults to "P-256". It's an error to set it
-	// when UseRSA is true.
+	// or "P-384". If empty, it defaults to "P-384", as Let's Encrypt
+	// recommends. It's an error to set it when UseRSA is true.
 	ECDSACurve string `json:"ecdsa_curve"`
 }
 
@@ -216,10 +216,10 @@ const (
 
 // ecdsaCurve returns the curve the secret's ECDSA key should use.
 func (sconf *secretConf) ecdsaCurve() elliptic.Curve {
-	if sconf.ECDSACurve == ecdsaCurveP384 {
-		return elliptic.P384()
+	if sconf.ECDSACurve == ecdsaCurveP256 {
+		return elliptic.P256()
 	}
-	return elliptic.P256()
+	return elliptic.P384()
 }
 
 func (sconf *secretConf) FullName() nsSecName {

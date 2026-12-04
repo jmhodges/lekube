@@ -183,9 +183,9 @@ func TestCertPublicKeyAlgoDoesntMatch(t *testing.T) {
 	}{
 		{"rsa wants rsa", rsaCert, &secretConf{UseRSA: true}, false},
 		{"rsa wants p256", p256Cert, &secretConf{UseRSA: true}, true},
-		{"default wants p256", p256Cert, &secretConf{}, false},
+		{"default wants p384", p384Cert, &secretConf{}, false},
 		{"default wants rsa", rsaCert, &secretConf{}, true},
-		{"default wants p384", p384Cert, &secretConf{}, true},
+		{"default wants p256", p256Cert, &secretConf{}, true},
 		{"P-256 wants p256", p256Cert, &secretConf{ECDSACurve: "P-256"}, false},
 		{"P-384 wants p384", p384Cert, &secretConf{ECDSACurve: "P-384"}, false},
 		{"P-384 wants p256", p256Cert, &secretConf{ECDSACurve: "P-384"}, true},
@@ -210,7 +210,7 @@ func TestGenerateCertKey(t *testing.T) {
 		wantSigAlg x509.SignatureAlgorithm
 	}{
 		{"rsa", &secretConf{UseRSA: true}, "RSA PRIVATE KEY", nil, x509.SHA256WithRSA},
-		{"default", &secretConf{}, "EC PRIVATE KEY", elliptic.P256(), x509.ECDSAWithSHA256},
+		{"default", &secretConf{}, "EC PRIVATE KEY", elliptic.P384(), x509.ECDSAWithSHA384},
 		{"P-256", &secretConf{ECDSACurve: "P-256"}, "EC PRIVATE KEY", elliptic.P256(), x509.ECDSAWithSHA256},
 		{"P-384", &secretConf{ECDSACurve: "P-384"}, "EC PRIVATE KEY", elliptic.P384(), x509.ECDSAWithSHA384},
 	}
