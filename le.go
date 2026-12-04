@@ -41,31 +41,9 @@ func (lc *leClient) CreateCert(ctx context.Context, sconf *secretConf) (*newCert
 		return nil, err
 	}
 
-	var priv crypto.PrivateKey
-	var pblock *pem.Block
-	var sigAlg x509.SignatureAlgorithm
-	// If you adjust this UseRSA code, be sure to also adjust
-	// certPublicKeyAlgoDoesntMatch in main.go
-	if sconf.UseRSA {
-		k, err := rsa.GenerateKey(rand.Reader, 2048)
-		if err != nil {
-			return nil, err
-		}
-		pblock = &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)}
-		priv = k
-		sigAlg = x509.SHA256WithRSA
-	} else {
-		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			return nil, err
-		}
-		b, err := x509.MarshalECPrivateKey(k)
-		if err != nil {
-			return nil, err
-		}
-		pblock = &pem.Block{Type: "EC PRIVATE KEY", Bytes: b}
-		priv = k
-		sigAlg = x509.ECDSAWithSHA256
+	priv, pblock, sigAlg, err := generateCertKey(sconf)
+	if err != nil {
+		return nil, err
 	}
 	keyOut := &bytes.Buffer{}
 	err = pem.Encode(keyOut, pblock)
@@ -135,6 +113,43 @@ func (lc *leClient) authorizeDomains(ctx context.Context, domains []string) (*ac
 		return nil, fmt.Errorf("authorization order URI %s: want state %s, got %s at timeout expiration", order.URI, acme.StatusReady, afterOrder.Status)
 	}
 	return afterOrder, nil
+}
+
+// generateCertKey makes a new private key for the cert described by sconf and
+// returns it with its PEM encoding and the signature algorithm to sign its CSR
+// with.
+func generateCertKey(sconf *secretConf) (crypto.PrivateKey, *pem.Block, x509.SignatureAlgorithm, error) {
+	var priv crypto.PrivateKey
+	var pblock *pem.Block
+	var sigAlg x509.SignatureAlgorithm
+	// If you adjust this UseRSA code, be sure to also adjust
+	// certPublicKeyAlgoDoesntMatch in main.go
+	if sconf.UseRSA {
+		k, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		pblock = &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)}
+		priv = k
+		sigAlg = x509.SHA256WithRSA
+	} else {
+		curve := sconf.ecdsaCurve()
+		k, err := ecdsa.GenerateKey(curve, rand.Reader)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		b, err := x509.MarshalECPrivateKey(k)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		pblock = &pem.Block{Type: "EC PRIVATE KEY", Bytes: b}
+		priv = k
+		sigAlg = x509.ECDSAWithSHA256
+		if curve == elliptic.P384() {
+			sigAlg = x509.ECDSAWithSHA384
+		}
+	}
+	return priv, pblock, sigAlg, nil
 }
 
 func createCSR(domains []string, priv crypto.PrivateKey, sigAlg x509.SignatureAlgorithm) ([]byte, error) {

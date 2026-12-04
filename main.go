@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -317,7 +318,7 @@ func run(lcm *leClientMaker, client corev1.CoreV1Interface, conf *allConf, leTim
 			log.Printf("domain mismatch between cert and secret %s", secConf.FullName())
 			refreshCert = true
 		} else if certPublicKeyAlgoDoesntMatch(tlsSec.Cert, secConf) {
-			log.Printf("Requested key type (UseRSA: %t) doesn't match type of cert in secret %s", secConf.UseRSA, secConf.FullName())
+			log.Printf("Requested key type (UseRSA: %t, ECDSACurve: %#v) doesn't match type of cert in secret %s", secConf.UseRSA, secConf.ECDSACurve, secConf.FullName())
 			refreshCert = true
 		}
 
@@ -505,13 +506,17 @@ func isBlockedRequest(r *http.Request) bool {
 }
 
 // certPublicKeyAlgoDoesntMatch returns true if the type of key (RSA or ECDSA) used to
-// generate the existing certificate differs from the type requested.
+// generate the existing certificate differs from the type requested, or, for
+// ECDSA, if the key's curve differs from the curve requested.
 func certPublicKeyAlgoDoesntMatch(cert *x509.Certificate, secConf *secretConf) bool {
 	// If you adjust this UseRSA code, be sure to also adjust the use of UseRSA
 	// in the Let's Encrypt code.
 	if secConf.UseRSA {
 		return cert.PublicKeyAlgorithm != x509.RSA
-	} else {
-		return cert.PublicKeyAlgorithm != x509.ECDSA
 	}
+	pub, ok := cert.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		return true
+	}
+	return pub.Curve != secConf.ecdsaCurve()
 }

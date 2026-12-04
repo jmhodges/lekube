@@ -22,6 +22,12 @@
       "namespace": "staging",
       "name": "missingtest",
       "domains": ["test.example.com"]
+    },
+    {
+      "namespace": "staging",
+      "name": "p384test",
+      "ecdsa_curve": "P-384",
+      "domains": ["p384.example.com"]
     }
   ]
 }
