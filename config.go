@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -201,6 +202,24 @@ type secretConf struct {
 	Name      string   `json:"name"`
 	Domains   []string `json:"domains"`
 	UseRSA    bool     `json:"use_rsa"` // use ECDSA if not set or if set to false, RSA for certs
+
+	// ECDSACurve is the curve used for the cert's ECDSA key. It may be "P-256"
+	// or "P-384". If empty, it defaults to "P-384", as Let's Encrypt
+	// recommends. It's an error to set it when UseRSA is true.
+	ECDSACurve string `json:"ecdsa_curve"`
+}
+
+const (
+	ecdsaCurveP256 = "P-256"
+	ecdsaCurveP384 = "P-384"
+)
+
+// ecdsaCurve returns the curve the secret's ECDSA key should use.
+func (sconf *secretConf) ecdsaCurve() elliptic.Curve {
+	if sconf.ECDSACurve == ecdsaCurveP256 {
+		return elliptic.P256()
+	}
+	return elliptic.P384()
 }
 
 func (sconf *secretConf) FullName() nsSecName {
@@ -209,10 +228,11 @@ func (sconf *secretConf) FullName() nsSecName {
 
 func (sconf *secretConf) DeepCopy() *secretConf {
 	return &secretConf{
-		Namespace: sconf.Namespace,
-		Name:      sconf.Name,
-		Domains:   slices.Clone(sconf.Domains),
-		UseRSA:    sconf.UseRSA,
+		Namespace:  sconf.Namespace,
+		Name:       sconf.Name,
+		Domains:    slices.Clone(sconf.Domains),
+		UseRSA:     sconf.UseRSA,
+		ECDSACurve: sconf.ECDSACurve,
 	}
 }
 
@@ -299,6 +319,14 @@ func validateConf(conf *internalAllConf) error {
 			return fmt.Errorf("duplicate config for secret %s", secConf.Name)
 		}
 		secs[name] = true
+		switch secConf.ECDSACurve {
+		case "", ecdsaCurveP256, ecdsaCurveP384:
+		default:
+			return fmt.Errorf("unknown ecdsa_curve %#v for secret %s; must be %#v or %#v", secConf.ECDSACurve, name, ecdsaCurveP256, ecdsaCurveP384)
+		}
+		if secConf.UseRSA && secConf.ECDSACurve != "" {
+			return fmt.Errorf("ecdsa_curve may not be set when use_rsa is true for secret %s", name)
+		}
 		if len(secConf.Domains) == 0 {
 			return fmt.Errorf("no domains given for secret %s", secConf.Name)
 		}
