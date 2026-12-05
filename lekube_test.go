@@ -72,6 +72,12 @@ func TestConfigLoadGoldenPath(t *testing.T) {
 			ECDSACurve: "P-384",
 			Domains:    []string{"p384.example.com"},
 		},
+		{
+			Namespace:  stagingNS,
+			Name:       "p256test",
+			ECDSACurve: "P-256",
+			Domains:    []string{"p256.example.com"},
+		},
 	}
 
 	if len(c.Secrets) != len(secs) {

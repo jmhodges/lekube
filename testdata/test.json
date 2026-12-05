@@ -28,6 +28,12 @@
       "name": "p384test",
       "ecdsa_curve": "P-384",
       "domains": ["p384.example.com"]
+    },
+    {
+      "namespace": "staging",
+      "name": "p256test",
+      "ecdsa_curve": "P-256",
+      "domains": ["p256.example.com"]
     }
   ]
 }
